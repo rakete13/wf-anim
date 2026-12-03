@@ -1,5 +1,5 @@
 /*!
- * WF Anim v1.16.1
+ * WF Anim v1.17.0
  * Attribut-basierte GSAP-Animationen für Webflow
  *
  * Benötigt: gsap + ScrollTrigger
@@ -2424,8 +2424,13 @@
     let hover = false;
     let focus = false;
     let on = false;
+    // Aktiver Link (Webflow: w--current / aria-current="page") hält den Hover-Zustand,
+    // z. B. bleibt der Pfeil von arrow-in in der Navigation stehen. Aus: data-hover-current="false"
+    const keepCurrent = get(null, 'Current', 'true') !== 'false';
+    const isCurrent = () => keepCurrent && (card.classList.contains('w--current') || card.getAttribute('aria-current') === 'page');
+    let current = isCurrent();
     const sync = () => {
-      const want = hover || focus;
+      const want = hover || focus || current;
       if (want === on) return;
       on = want;
       fx.forEach((f) => {
@@ -2510,7 +2515,24 @@
     };
     const L = [['pointerenter', enter], ['pointerleave', leave], ['pointermove', move], ['focusin', fin], ['focusout', fout]];
     L.forEach(([t, f]) => card.addEventListener(t, f));
+    // Schon beim Laden aktiv: Endzustand ohne Animation
+    if (current) {
+      on = true;
+      fx.forEach((f) => f.tl && f.tl.progress(1));
+    }
+    // Klasse/Attribut kann später gesetzt werden (z. B. per Script auf Unterseiten)
+    let mo = null;
+    if (keepCurrent && typeof MutationObserver !== 'undefined') {
+      mo = new MutationObserver(() => {
+        const c = isCurrent();
+        if (c === current) return;
+        current = c;
+        sync();
+      });
+      mo.observe(card, { attributes: true, attributeFilter: ['class', 'aria-current'] });
+    }
     return () => {
+      if (mo) mo.disconnect();
       L.forEach(([t, f]) => card.removeEventListener(t, f));
       endGhost(false);
       fx.forEach((f) => f.cleanup && f.cleanup());
@@ -2719,6 +2741,8 @@
       } catch (_) {}
     };
     center();
+    // Bleibt der Pfeil stehen (aktiver Link), nach dem Laden der Schrift neu ausrichten
+    if (glyph && document.fonts && document.fonts.ready) document.fonts.ready.then(center).catch(() => {});
     // Breite in em messen, damit sie mit fluiden Schriftgrößen mitwächst
     t.style.width = 'auto';
     const fs = parseFloat(getComputedStyle(t).fontSize) || 16;
@@ -3210,7 +3234,7 @@
     else smooth.start(v);
   }
 
-  window.WFAnim = { init, destroy, refresh, register, smoothScroll, config: cfg, animations: A, version: '1.16.1', hover: typeof H === 'object' ? H : {} };
+  window.WFAnim = { init, destroy, refresh, register, smoothScroll, config: cfg, animations: A, version: '1.17.0', hover: typeof H === 'object' ? H : {} };
 
   const start = () => {
     if (!cfg.autoInit) return;
