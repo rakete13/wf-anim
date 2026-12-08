@@ -1,5 +1,5 @@
 /*!
- * WF Anim v1.16.1
+ * WF Anim v1.17.0
  * Attribut-basierte GSAP-Animationen für Webflow
  *
  * Benötigt: gsap + ScrollTrigger
@@ -2011,6 +2011,25 @@
         default: return [{ clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)' }];
       }
     };
+    // Woher die Links beim Öffnen kommen: data-nav-item-from="bottom" (Standard) | top | left | right | auto.
+    // auto folgt dem Panel: side → von rechts, side-left → von links, down → von oben, sonst von unten.
+    // Weg: data-nav-item-distance (px, rem … oder %, bezogen auf den Link selbst).
+    // Standard: seitlich 100 %, senkrecht 24px.
+    const itemFrom = () => {
+      let dir = (ds.navItemFrom || 'bottom').trim();
+      if (dir === 'auto') {
+        const o = (ds.navOpen || 'down').trim();
+        dir = o === 'side' ? 'right' : o === 'side-left' ? 'left' : o === 'down' ? 'top' : 'bottom';
+      }
+      if (!['bottom', 'top', 'left', 'right'].includes(dir)) dir = 'bottom';
+      const side = dir === 'left' || dir === 'right';
+      const raw = String(ds.navItemDistance || (side ? '100%' : '24px')).trim();
+      const sign = dir === 'right' || dir === 'bottom' ? 1 : -1;
+      const v = { opacity: 0 };
+      if (raw.endsWith('%')) v[side ? 'xPercent' : 'yPercent'] = sign * num(raw, 100);
+      else v[side ? 'x' : 'y'] = sign * toPx(raw);
+      return v;
+    };
     const resetPanel = () => {
       gsap.set(menu, { clearProps: 'transform,opacity,clipPath' });
       gsap.set(navItems(), { clearProps: 'opacity,transform' });
@@ -2049,13 +2068,16 @@
         tl.fromTo(menu, from, Object.assign({ duration: dur, ease: 'power3.inOut' }, to));
         if (backdrop) tl.fromTo(backdrop, { autoAlpha: 0 }, { autoAlpha: 1, duration: dur }, 0);
         if (items.length && !reduce) {
-          // Links einblenden: Abstand (stagger), Dauer je Link, Start nach Öffnen, Weg
+          // Links einblenden: Abstand (stagger), Dauer je Link, Start nach Öffnen, Weg, Richtung
           tl.fromTo(
             items,
-            { opacity: 0, y: toPx(ds.navItemDistance || '24px') },
+            itemFrom(),
             {
               opacity: 1,
+              x: 0,
               y: 0,
+              xPercent: 0,
+              yPercent: 0,
               duration: num(ds.navItemDuration, 0.5),
               ease: ds.navItemEase || 'power3.out',
               stagger: num(ds.navStagger, 0.06),
@@ -3210,7 +3232,7 @@
     else smooth.start(v);
   }
 
-  window.WFAnim = { init, destroy, refresh, register, smoothScroll, config: cfg, animations: A, version: '1.16.1', hover: typeof H === 'object' ? H : {} };
+  window.WFAnim = { init, destroy, refresh, register, smoothScroll, config: cfg, animations: A, version: '1.17.0', hover: typeof H === 'object' ? H : {} };
 
   const start = () => {
     if (!cfg.autoInit) return;
